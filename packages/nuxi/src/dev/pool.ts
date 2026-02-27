@@ -39,6 +39,17 @@ export class ForkPool {
       'SIGQUIT' /* Ctrl-\ */,
     ] as const) {
       process.once(signal, () => {
+        if (signal === 'exit') {
+          // Restore terminal state in case child process didn't clean up.
+          // This happens when nuxi is wrapped by yarn/npm: Ctrl-C sends SIGINT
+          // to the entire process group, and the package manager's exit races
+          // with the child's terminal cleanup. Writing reset sequences here is
+          // safe (synchronous in 'exit' handler) and idempotent (no-op if the
+          // child already restored the terminal).
+          if (process.stdout.isTTY) {
+            process.stdout.write('\x1b[?25h\x1b[?1049l\x1b[?2004l\x1b>\x1b[0m')
+          }
+        }
         this.killAll(signal === 'exit' ? 0 : signal)
       })
     }
